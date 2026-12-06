@@ -920,9 +920,8 @@ export const MapView = ({
             <span className="map-information-dot" aria-hidden="true" />
             <div className="map-information-identity">
               <h2 id="map-information-title">{selectedFeature.title}</h2>
-              {selectedFeature.coordinates && <p>{selectedFeature.coordinates[1].toFixed(5)}, {selectedFeature.coordinates[0].toFixed(5)}</p>}
             </div>
-            <button type="button" aria-label="Close information panel" onClick={() => setSelectedFeature(null)}><X size={18} /></button>
+            <button type="button" aria-label="Close information panel" onClick={() => setSelectedFeature(null)}><X size={16} strokeWidth={2.2} /></button>
           </header>
           <div className="map-information-content">
             <h3>{selectedFeature.kind} attributes</h3>

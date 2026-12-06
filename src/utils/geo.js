@@ -1,8 +1,7 @@
-export const calculateSectorPolygon = (lat, lon, az, bw = 65, radMeters = 120) => {
+export const calculateSectorPolygon = (lat, lon, az, bw = 65, radMeters = 120, segments = 20) => {
   const coords = [];
   const bwNum = Number(bw) || 65;
   const halfBw = bwNum / 2;
-  const segments = 20;
   const latNum = Number(lat) || 0;
   const lonNum = Number(lon) || 0;
   const azNum = Number(az) || 0;

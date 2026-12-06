@@ -78,7 +78,7 @@
 
 /* Compact map details follow the active surface and text palette. */
 :root .app-shell .map-information-panel { background: var(--heritage-surface); color: var(--window-ink); border-color: var(--window-border); }
-:root .app-shell .map-information-panel .map-information-header { background: var(--heritage-surface); border-color: var(--window-border); }
+:root .app-shell .map-information-panel .map-information-header { background: var(--theme-card); border-color: var(--window-border); }
 :root .app-shell .map-information-panel .map-information-identity p,
 :root .app-shell .map-attribute dt { color: var(--theme-muted); }
 :root .app-shell .map-information-content h3 { color: var(--window-accent); }

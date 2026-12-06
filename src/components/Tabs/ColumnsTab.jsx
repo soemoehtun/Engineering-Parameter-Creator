@@ -110,18 +110,18 @@ export const ColumnsTab = ({
               </button>
             </div>
           </div>
-          <div className="check-list-wrap" style={{ maxHeight: '110px', overflowY: 'auto', border: '1px solid var(--theme-field-border, #d1dcda)', padding: '6px 8px', background: 'var(--theme-field, #fff)' }}>
+          <div className="check-list-wrap">
             {!popupHeaders.length && <div className="popup-fields-empty">Import a file to select fields.</div>}
             {popupHeaders.map((col) => {
               const checked = (mapping.sitePopupCols || []).includes(col);
               return (
-                <label key={`site-${col}`} className="check-row" style={{ marginTop: '4px', marginBottom: '4px' }}>
+                <label key={`site-${col}`} className="check-row">
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => togglePopupCol('sitePopupCols', col)}
                   />
-                  <span style={{ fontSize: '10.5px', color: 'var(--theme-text, #274542)' }}>{col}</span>
+                  <span>{col}</span>
                 </label>
               );
             })}
@@ -149,18 +149,18 @@ export const ColumnsTab = ({
               </button>
             </div>
           </div>
-          <div className="check-list-wrap" style={{ maxHeight: '110px', overflowY: 'auto', border: '1px solid var(--theme-field-border, #d1dcda)', padding: '6px 8px', background: 'var(--theme-field, #fff)' }}>
+          <div className="check-list-wrap">
             {!popupHeaders.length && <div className="popup-fields-empty">Import a file to select fields.</div>}
             {popupHeaders.map((col) => {
               const checked = (mapping.sectorPopupCols || []).includes(col);
               return (
-                <label key={`sec-${col}`} className="check-row" style={{ marginTop: '4px', marginBottom: '4px' }}>
+                <label key={`sec-${col}`} className="check-row">
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => togglePopupCol('sectorPopupCols', col)}
                   />
-                  <span style={{ fontSize: '10.5px', color: 'var(--theme-text, #274542)' }}>{col}</span>
+                  <span>{col}</span>
                 </label>
               );
             })}

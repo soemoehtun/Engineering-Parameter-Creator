@@ -156,9 +156,8 @@ export const StyleTab = ({
                 min="1"
                 max="360"
                 onChange={(e) => setDefaultBeamwidth(parseFloat(e.target.value) || 35)}
-                style={{ textAlign: 'right' }}
               />
-              <span style={{ fontSize: '11px', color: 'var(--theme-muted, #68827e)', fontWeight: 600 }}>°</span>
+              <span aria-hidden="true">°</span>
             </div>
           </div>
         )}
@@ -216,7 +215,7 @@ export const StyleTab = ({
                         <span className="cat-name" title={val}>
                           {val}
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <div className="setting-number cat-number">
                           <input
                             type="number"
                             className="field-control"
@@ -224,15 +223,8 @@ export const StyleTab = ({
                             min="1"
                             max="360"
                             onChange={(e) => updateLegend('beam', val, e.target.value)}
-                            style={{
-                              width: '56px',
-                              height: '24px',
-                              fontSize: '10px',
-                              padding: '2px 4px',
-                              textAlign: 'right',
-                            }}
                           />
-                          <span style={{ fontSize: '10px', color: 'var(--theme-muted, #68827e)' }}>°</span>
+                          <span aria-hidden="true">°</span>
                         </div>
                       </div>
                     ))
@@ -290,9 +282,8 @@ export const StyleTab = ({
                 min="5"
                 max="50000"
                 onChange={(e) => setDefaultRadius(parseFloat(e.target.value) || 120)}
-                style={{ textAlign: 'right' }}
               />
-              <span style={{ fontSize: '11px', color: 'var(--theme-muted, #68827e)', fontWeight: 600 }}>m</span>
+              <span aria-hidden="true">m</span>
             </div>
           </div>
         )}
@@ -350,7 +341,7 @@ export const StyleTab = ({
                         <span className="cat-name" title={val}>
                           {val}
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <div className="setting-number cat-number">
                           <input
                             type="number"
                             className="field-control"
@@ -358,15 +349,8 @@ export const StyleTab = ({
                             min="1"
                             max="50000"
                             onChange={(e) => updateLegend('radius', val, e.target.value)}
-                            style={{
-                              width: '56px',
-                              height: '24px',
-                              fontSize: '10px',
-                              padding: '2px 4px',
-                              textAlign: 'right',
-                            }}
                           />
-                          <span style={{ fontSize: '10px', color: 'var(--theme-muted, #68827e)' }}>m</span>
+                          <span aria-hidden="true">m</span>
                         </div>
                       </div>
                     ))

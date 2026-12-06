@@ -1,6 +1,6 @@
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate';
 import { getKMZNames } from './exportNames.js';
-import { buildEarthBalloon, EARTH_BALLOON_STYLE, EARTH_EMPTY_SNIPPET } from './earthBalloon.js';
+import { buildEarthBalloonBody, buildEarthBalloonStyle, EARTH_EMPTY_SNIPPET } from './earthBalloon.js';
 import { siteMarkerKey } from './siteMarkers.js';
 import { hexToKml, escapeXml, calculateSectorPolygon, evaluateRangeMatch } from './geo.js';
 
@@ -138,6 +138,7 @@ export const createKMZBytes = ({
 
     sectorsList.push({
       name: String(sec || ''),
+      siteName: String(row[mapping.SiteName] || ''),
       lat,
       lon,
       az,
@@ -171,31 +172,67 @@ export const createKMZBytes = ({
   };
   const siteLabels = Boolean(visibility.siteLabels);
   const cellLabels = Boolean(visibility.cellLabels);
-  write(`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(names.docName)}</name><Folder><name>Sites</name>`);
+  const balloonStyle = buildEarthBalloonStyle();
+  const formatCoord = (value) => Number(value.toFixed(6));
 
-  sitesList.forEach((site, idx) => {
-    const styleId = `s_${idx}`;
+  // Deduplicate Site and Sector <Style> definitions so large exports do not
+  // repeat thousands of identical style and BalloonStyle blocks in doc.kml.
+  const siteStyleIds = new Map();
+  const siteStyleXml = [];
+  const getSiteStyleId = (site) => {
     const iconColor = hexToKml(site.iconColor || '#ffffff', site.opacity ?? 100);
-    write(`<Style id="${styleId}"><IconStyle><color>${iconColor}</color><scale>${site.scale.toFixed(2)}</scale><Icon><href>${escapeXml(site.iconUrl)}</href></Icon>${site.centered ? '<hotSpot x="0.5" y="0.5" xunits="fraction" yunits="fraction"/>' : ''}</IconStyle><LabelStyle><scale>${siteLabels ? '0.55' : '0'}</scale></LabelStyle>${EARTH_BALLOON_STYLE}</Style>`);
-    write(`<Placemark><name>${escapeXml(site.name)}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloon({title: site.name, row: site.row, columns: mapping.sitePopupCols || []})}]]></description><styleUrl>#${styleId}</styleUrl><Point><coordinates>${site.lon},${site.lat},0</coordinates></Point></Placemark>`);
+    const scale = site.scale.toFixed(2);
+    const key = `${iconColor}|${scale}|${site.iconUrl}|${site.centered ? 1 : 0}`;
+    let id = siteStyleIds.get(key);
+    if (!id) {
+      id = `st_${siteStyleIds.size}`;
+      siteStyleIds.set(key, id);
+      siteStyleXml.push(`<Style id="${id}"><IconStyle><color>${iconColor}</color><scale>${scale}</scale><Icon><href>${escapeXml(site.iconUrl)}</href></Icon>${site.centered ? '<hotSpot x="0.5" y="0.5" xunits="fraction" yunits="fraction"/>' : ''}</IconStyle><LabelStyle><scale>${siteLabels ? '0.55' : '0'}</scale></LabelStyle>${balloonStyle}</Style>`);
+    }
+    return id;
+  };
+  const sectorStyleIds = new Map();
+  const sectorStyleXml = [];
+  const getSectorStyleId = (sec) => {
+    const kmlColor = hexToKml(sec.hexColor, sec.opacity);
+    let id = sectorStyleIds.get(kmlColor);
+    if (!id) {
+      id = `sc_${sectorStyleIds.size}`;
+      sectorStyleIds.set(kmlColor, id);
+      sectorStyleXml.push(`<Style id="${id}"><IconStyle><scale>0</scale></IconStyle><LabelStyle><scale>${cellLabels ? '0.8' : '0'}</scale></LabelStyle><LineStyle><width>0</width></LineStyle><PolyStyle><color>${kmlColor}</color><colorMode>normal</colorMode><fill>1</fill><outline>0</outline></PolyStyle>${balloonStyle}</Style>`);
+    }
+    return id;
+  };
+
+  sitesList.forEach(getSiteStyleId);
+  sectorsList.forEach(getSectorStyleId);
+
+  write(`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(names.docName)}</name>`);
+  for (const style of siteStyleXml) write(style);
+  for (const style of sectorStyleXml) write(style);
+  write(`<Folder><name>Sites</name>`);
+
+  sitesList.forEach((site) => {
+    const styleId = getSiteStyleId(site);
+    write(`<Placemark><name>${escapeXml(site.name)}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloonBody({row: site.row, columns: mapping.sitePopupCols || []})}]]></description><styleUrl>#${styleId}</styleUrl><Point><coordinates>${formatCoord(site.lon)},${formatCoord(site.lat)}</coordinates></Point></Placemark>`);
     progress();
   });
   write(`</Folder><Folder><name>Sectors</name>`);
 
   sectorsList.forEach((sec) => {
-    const kmlColor = hexToKml(sec.hexColor, sec.opacity);
-    const polyCoords = calculateSectorPolygon(sec.lat, sec.lon, sec.az, sec.bw, sec.rad);
+    const styleId = getSectorStyleId(sec);
+    const polyCoords = calculateSectorPolygon(sec.lat, sec.lon, sec.az, sec.bw, sec.rad, 12);
     const kmlCoords = polyCoords
       .filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]))
-      .map((c) => `${c[1]},${c[0]},0`)
+      .map((c) => `${formatCoord(c[1])},${formatCoord(c[0])}`)
       .join(' ');
 
     if (kmlCoords) {
       const polygon = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${kmlCoords}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
       const arcMiddle = polyCoords[Math.floor(polyCoords.length / 2)];
-      const labelPoint = cellLabels ? `<Point><coordinates>${sec.lon + (arcMiddle[1] - sec.lon) * 0.6},${sec.lat + (arcMiddle[0] - sec.lat) * 0.6},0</coordinates></Point>` : '';
+      const labelPoint = cellLabels ? `<Point><coordinates>${formatCoord(sec.lon + (arcMiddle[1] - sec.lon) * 0.6)},${formatCoord(sec.lat + (arcMiddle[0] - sec.lat) * 0.6)}</coordinates></Point>` : '';
       const geometry = labelPoint ? `<MultiGeometry>${polygon}${labelPoint}</MultiGeometry>` : polygon;
-      write(`<Placemark><name>${escapeXml(sec.name)}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloon({title: sec.name || 'Sector', row: sec.row, columns: mapping.sectorPopupCols || []})}]]></description><Style><IconStyle><scale>0</scale></IconStyle><LabelStyle><scale>${cellLabels ? '0.8' : '0'}</scale></LabelStyle><LineStyle><width>0</width></LineStyle><PolyStyle><color>${kmlColor}</color><colorMode>normal</colorMode><fill>1</fill><outline>0</outline></PolyStyle>${EARTH_BALLOON_STYLE}</Style>${geometry}</Placemark>`);
+      write(`<Placemark><name>${escapeXml(sec.name || 'Sector')}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloonBody({row: sec.row, columns: mapping.sectorPopupCols || []})}]]></description><styleUrl>#${styleId}</styleUrl>${geometry}</Placemark>`);
     }
     progress();
   });

@@ -93,6 +93,8 @@ const readDescription = (pm, addField, template) => {
     return;
   }
   template.innerHTML = markup;
+  // Derived neighbor tables are presentation content, not source attributes.
+  for (const section of template.content.querySelectorAll('[data-kmz-neighbors]')) section.remove();
   let count = 0;
   const add = (key, value) => { addField(key, value, true); count++; };
   for (const line of template.content.querySelectorAll('[data-kmz-field]')) {
