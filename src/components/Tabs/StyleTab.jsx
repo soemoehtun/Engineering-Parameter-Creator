@@ -27,6 +27,8 @@ const ColorPalette = ({ label, value, onChange }) => (
 );
 
 export const StyleTab = ({
+  baseMap = 'satellite',
+  setBaseMap,
   defaultBeamwidth,
   setDefaultBeamwidth,
   defaultRadius,
@@ -782,6 +784,35 @@ export const StyleTab = ({
           ))}
         </div>
       </section>
+
+      {/* BASE MAP SWITCHER */}
+      {setBaseMap && (
+        <section className="sidebar-section border-top">
+          <div className="section-kicker" style={{ fontSize: '8.5px', marginBottom: '10px' }}>
+            BASE MAP
+          </div>
+          <div className="analysis-box">
+            <div className="analysis-tablist" role="tablist" aria-label="Base map style">
+              {[
+                { id: 'satellite', label: 'Sat' },
+                { id: 'osm', label: 'OSM' },
+                { id: 'terrain', label: 'Ter' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={baseMap === opt.id}
+                  className={`analysis-tab ${baseMap === opt.id ? 'active' : ''}`}
+                  onClick={() => setBaseMap(opt.id)}
+                >
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

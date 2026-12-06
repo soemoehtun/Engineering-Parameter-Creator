@@ -1,8 +1,8 @@
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate';
 import { getKMZNames } from './exportNames.js';
-import { buildEarthBalloonBody, buildEarthBalloonStyle, EARTH_EMPTY_SNIPPET } from './earthBalloon.js';
+import { compileEarthBalloonBody, buildEarthBalloonStyle, EARTH_EMPTY_SNIPPET } from './earthBalloon.js';
 import { siteMarkerKey } from './siteMarkers.js';
-import { hexToKml, escapeXml, calculateSectorPolygon, evaluateRangeMatch } from './geo.js';
+import { hexToKml, escapeXml, evaluateRangeMatch } from './geo.js';
 
 export const createKMZBytes = ({
   inputFilename,
@@ -163,7 +163,17 @@ export const createKMZBytes = ({
   });
   const document = new ZipDeflate('doc.kml', { level: 1 });
   zip.add(document);
-  const write = text => document.push(strToU8(text));
+  // Batch KML strings into ~256 KB chunks before UTF-8 encoding & deflate pushes.
+  let outBuffer = '';
+  const flush = () => {
+    if (!outBuffer) return;
+    document.push(strToU8(outBuffer));
+    outBuffer = '';
+  };
+  const write = (text) => {
+    outBuffer += text;
+    if (outBuffer.length >= 262144) flush();
+  };
   const total = sitesList.length + sectorsList.length;
   let completed = 0;
   const progress = () => {
@@ -173,7 +183,38 @@ export const createKMZBytes = ({
   const siteLabels = Boolean(visibility.siteLabels);
   const cellLabels = Boolean(visibility.cellLabels);
   const balloonStyle = buildEarthBalloonStyle();
+  const renderSiteBody = compileEarthBalloonBody(mapping.sitePopupCols || []);
+  const renderSectorBody = compileEarthBalloonBody(mapping.sectorPopupCols || []);
   const formatCoord = (value) => Number(value.toFixed(6));
+  const DEG_TO_RAD = Math.PI / 180;
+  const INV_LAT_DEGM = 1 / 111320;
+  const buildSectorKmlGeometry = (sec) => {
+    const bw = Number(sec.bw) || 65;
+    const rad = Number(sec.rad) || 120;
+    const segments = 12;
+    const halfBw = bw * 0.5;
+    const step = bw / segments;
+    const startAng = sec.az - halfBw;
+    const invLonDegm = 1 / ((111320 * Math.cos(sec.lat * DEG_TO_RAD)) || 111320);
+    const originLon = formatCoord(sec.lon);
+    const originLat = formatCoord(sec.lat);
+    const origin = `${originLon},${originLat}`;
+    let coords = origin;
+    let midLon = sec.lon;
+    let midLat = sec.lat;
+    const midIdx = segments >> 1;
+    for (let i = 0; i <= segments; i++) {
+      const mathAng = (90 - (startAng + step * i)) * DEG_TO_RAD;
+      const pLon = sec.lon + Math.cos(mathAng) * rad * invLonDegm;
+      const pLat = sec.lat + Math.sin(mathAng) * rad * INV_LAT_DEGM;
+      coords += ` ${formatCoord(pLon)},${formatCoord(pLat)}`;
+      if (i === midIdx) { midLon = pLon; midLat = pLat; }
+    }
+    coords += ` ${origin}`;
+    const polygon = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${coords}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+    if (!cellLabels) return polygon;
+    return `<MultiGeometry>${polygon}<Point><coordinates>${formatCoord(sec.lon + (midLon - sec.lon) * 0.6)},${formatCoord(sec.lat + (midLat - sec.lat) * 0.6)}</coordinates></Point></MultiGeometry>`;
+  };
 
   // Deduplicate Site and Sector <Style> definitions so large exports do not
   // repeat thousands of identical style and BalloonStyle blocks in doc.kml.
@@ -214,30 +255,20 @@ export const createKMZBytes = ({
 
   sitesList.forEach((site) => {
     const styleId = getSiteStyleId(site);
-    write(`<Placemark><name>${escapeXml(site.name)}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloonBody({row: site.row, columns: mapping.sitePopupCols || []})}]]></description><styleUrl>#${styleId}</styleUrl><Point><coordinates>${formatCoord(site.lon)},${formatCoord(site.lat)}</coordinates></Point></Placemark>`);
+    write(`<Placemark><name>${escapeXml(site.name)}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${renderSiteBody(site.row)}]]></description><styleUrl>#${styleId}</styleUrl><Point><coordinates>${formatCoord(site.lon)},${formatCoord(site.lat)}</coordinates></Point></Placemark>`);
     progress();
   });
   write(`</Folder><Folder><name>Sectors</name>`);
 
   sectorsList.forEach((sec) => {
     const styleId = getSectorStyleId(sec);
-    const polyCoords = calculateSectorPolygon(sec.lat, sec.lon, sec.az, sec.bw, sec.rad, 12);
-    const kmlCoords = polyCoords
-      .filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]))
-      .map((c) => `${formatCoord(c[1])},${formatCoord(c[0])}`)
-      .join(' ');
-
-    if (kmlCoords) {
-      const polygon = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${kmlCoords}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
-      const arcMiddle = polyCoords[Math.floor(polyCoords.length / 2)];
-      const labelPoint = cellLabels ? `<Point><coordinates>${formatCoord(sec.lon + (arcMiddle[1] - sec.lon) * 0.6)},${formatCoord(sec.lat + (arcMiddle[0] - sec.lat) * 0.6)}</coordinates></Point>` : '';
-      const geometry = labelPoint ? `<MultiGeometry>${polygon}${labelPoint}</MultiGeometry>` : polygon;
-      write(`<Placemark><name>${escapeXml(sec.name || 'Sector')}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${buildEarthBalloonBody({row: sec.row, columns: mapping.sectorPopupCols || []})}]]></description><styleUrl>#${styleId}</styleUrl>${geometry}</Placemark>`);
-    }
+    const geometry = buildSectorKmlGeometry(sec);
+    write(`<Placemark><name>${escapeXml(sec.name || 'Sector')}</name>${EARTH_EMPTY_SNIPPET}<description><![CDATA[${renderSectorBody(sec.row)}]]></description><styleUrl>#${styleId}</styleUrl>${geometry}</Placemark>`);
     progress();
   });
 
   write(`</Folder></Document></kml>`);
+  flush();
 
   document.push(new Uint8Array(), true);
   for (const [path, base64] of Object.entries(iconAssets)) {

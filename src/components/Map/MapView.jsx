@@ -12,7 +12,7 @@ import { SpaceBackground } from './SpaceBackground';
 import { MapTools } from './MapTools';
 import { MapNavigation } from './MapNavigation';
 import { getMapMarkerStyles, siteMarkerKey, DEFAULT_SITE_ICON } from '../../utils/siteMarkers';
-import { calculateSectorPolygon, evaluateRangeMatch } from '../../utils/geo';
+import { calculateSectorGeoJsonRing, evaluateRangeMatch } from '../../utils/geo';
 import { prepareOriginalRenderData, visibleOriginalFeatures } from '../../utils/gisAppearance';
 
 if (typeof maplibregl.setWorkerUrl === 'function' && !maplibregl.getWorkerUrl()) {
@@ -20,6 +20,7 @@ if (typeof maplibregl.setWorkerUrl === 'function' && !maplibregl.getWorkerUrl())
 }
 
 const SATELLITE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const TERRAIN_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 const MAP_LABEL_SIZE = ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 14];
 const MAP_LABEL_PAINT = {
   'text-color': '#ffffff',
@@ -149,7 +150,7 @@ export const MapView = ({
     const map = mapInst.current;
     const applyTheme = () => {
       const dark = document.documentElement.dataset.theme === 'dark';
-      for (const id of ['osm-layer']) {
+      for (const id of ['osm-layer', 'terrain-layer']) {
         if (!map?.getLayer(id)) continue;
         map.setPaintProperty(id, 'raster-brightness-min', dark ? .08 : 0);
         map.setPaintProperty(id, 'raster-brightness-max', dark ? .46 : 1);
@@ -164,7 +165,7 @@ export const MapView = ({
   useEffect(() => {
     if (!mapReady) return;
     const map = mapInst.current;
-    const styles = ['satellite', 'osm'];
+    const styles = ['satellite', 'osm', 'terrain'];
     styles.forEach((style) => {
       map.setLayoutProperty(`${style}-layer`, 'visibility', style === activeBaseMap.current || style === baseMap ? 'visible' : 'none');
       map.setPaintProperty(`${style}-layer`, 'raster-opacity', style === activeBaseMap.current ? 1 : 0);
@@ -211,6 +212,13 @@ export const MapView = ({
             tileSize: 256, maxzoom: 19,
             attribution: '&copy; OpenStreetMap contributors',
           },
+          'terrain-tiles': {
+            type: 'raster',
+            tiles: [TERRAIN_URL],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: 'Tiles &copy; Esri',
+          },
           'satellite-tiles': {
             type: 'raster',
             tiles: [SATELLITE_URL],
@@ -221,6 +229,7 @@ export const MapView = ({
         },
         layers: [
           { id: 'osm-layer', type: 'raster', source: 'osm-tiles', layout: { visibility: 'none' } },
+          { id: 'terrain-layer', type: 'raster', source: 'terrain-tiles', layout: { visibility: 'none' } },
           {
             id: 'satellite-layer',
             type: 'raster',
@@ -236,6 +245,7 @@ export const MapView = ({
       // 1. Telecom Sector Beams Source & Layers
       map.addSource('ep-beams-source', {
         type: 'geojson',
+        tolerance: 0.5,
         data: { type: 'FeatureCollection', features: [] },
       });
 
@@ -589,138 +599,150 @@ export const MapView = ({
       const beamFeatures = [];
       const siteFeatures = [];
       const sitesProcessed = new Set();
-      // Resolve case/whitespace-insensitive column aliases once per dataset,
-      // rather than scanning every row's keys for every mapped field.
+      // Resolve column keys once per dataset instead of per row.
       const normalizedColumns = new Map();
       for (const key of Object.keys(data[0] || {})) {
         const normalized = String(key).trim().toLowerCase();
         if (!normalizedColumns.has(normalized)) normalizedColumns.set(normalized, key);
       }
-      const getRowVal = (row, colName) => {
-        if (!colName) return undefined;
-        if (row[colName] !== undefined && row[colName] !== null) return row[colName];
-        const key = normalizedColumns.get(String(colName).trim().toLowerCase());
-        return key === undefined ? undefined : row[key];
+      const resolveCol = (...candidates) => {
+        for (const name of candidates) {
+          if (!name) continue;
+          if (Object.prototype.hasOwnProperty.call(data[0] || {}, name)) return name;
+          const found = normalizedColumns.get(String(name).trim().toLowerCase());
+          if (found !== undefined) return found;
+        }
+        return null;
       };
+      const latCol = resolveCol(mapping?.Latitude, 'Latitude', 'lat');
+      const lonCol = resolveCol(mapping?.Longitude, 'Longitude', 'lon', 'lng', 'long');
+      const azCol = resolveCol(mapping?.Azimuth, 'Azimuth', 'azim', 'dir', 'heading');
+      const siteCol = resolveCol(mapping?.SiteName, 'SiteName', 'site');
+      const sectorCol = resolveCol(mapping?.SectorName, 'CellName', 'SectorName', 'cell');
+      const beamCatCol = beamMode !== 'default' ? resolveCol(mapping?.BeamCategory) : null;
+      const radCatCol = radiusMode !== 'default' ? resolveCol(mapping?.RadiusCategory) : null;
+      const colorCodeCol = colorMode !== 'default' ? resolveCol(mapping?.ColorCode) : null;
+      const siteColorCol = siteColorMode !== 'default' ? resolveCol(mapping?.SiteColorColumn) : null;
+      const toNum = (value) => {
+        if (typeof value === 'number') return value;
+        if (value === undefined || value === null || value === '') return NaN;
+        const s = String(value).trim();
+        return parseFloat(s.indexOf(',') !== -1 ? s.replace(',', '.') : s);
+      };
+      const baseBw = Number(defaultBeamwidth) || 65;
+      const baseRad = Number(defaultRadius) || 120;
+      const baseSectorColor = defaultSectorColor || '#0ea5e9';
+      const baseSiteColor = defaultSiteColor || '#ffffff';
+      const beamLegend = legends?.beam;
+      const radLegend = legends?.radius;
+      const colorLegend = legends?.color;
+      const siteColorLegend = legends?.siteColor;
       let minLon = Infinity;
       let minLat = Infinity;
       let maxLon = -Infinity;
       let maxLat = -Infinity;
 
-
-      data.forEach((row, rowIndex) => {
-        const rawLat = getRowVal(row, mapping?.Latitude) ?? getRowVal(row, 'Latitude') ?? getRowVal(row, 'lat');
-        const rawLon = getRowVal(row, mapping?.Longitude) ?? getRowVal(row, 'Longitude') ?? getRowVal(row, 'lon') ?? getRowVal(row, 'lng') ?? getRowVal(row, 'long');
-        const rawAz = getRowVal(row, mapping?.Azimuth) ?? getRowVal(row, 'Azimuth') ?? getRowVal(row, 'azim') ?? getRowVal(row, 'dir') ?? getRowVal(row, 'heading');
-        const rawSite = getRowVal(row, mapping?.SiteName) ?? getRowVal(row, 'SiteName') ?? getRowVal(row, 'site') ?? `Site-${rowIndex + 1}`;
-        const rawSector = getRowVal(row, mapping?.SectorName) ?? getRowVal(row, 'CellName') ?? getRowVal(row, 'SectorName') ?? getRowVal(row, 'cell') ?? rawSite;
-
-        const lat = parseFloat(String(rawLat ?? '').trim().replace(',', '.'));
-        const lon = parseFloat(String(rawLon ?? '').trim().replace(',', '.'));
-        const az = parseFloat(String(rawAz ?? '').trim().replace(',', '.'));
-        const site = String(rawSite ?? '').trim();
-        const sector = String(rawSector ?? '').trim();
-
+      for (let rowIndex = 0; rowIndex < data.length; rowIndex++) {
+        const row = data[rowIndex];
+        const lat = latCol ? toNum(row[latCol]) : NaN;
+        const lon = lonCol ? toNum(row[lonCol]) : NaN;
         if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-          return;
+          continue;
         }
+        const az = azCol ? toNum(row[azCol]) : NaN;
+        const rawSite = siteCol ? row[siteCol] : undefined;
+        const site = rawSite !== undefined && rawSite !== null && rawSite !== '' ? String(rawSite).trim() : `Site-${rowIndex + 1}`;
+        const rawSector = sectorCol ? row[sectorCol] : undefined;
+        const sector = rawSector !== undefined && rawSector !== null && rawSector !== '' ? String(rawSector).trim() : site;
 
-        minLon = Math.min(minLon, lon);
-        maxLon = Math.max(maxLon, lon);
-        minLat = Math.min(minLat, lat);
-        maxLat = Math.max(maxLat, lat);
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
 
         // 1. Beamwidth calculation
-        let bw = Number(defaultBeamwidth) || 65;
-        if (beamMode !== 'default' && mapping?.BeamCategory && row[mapping.BeamCategory] !== undefined) {
-          const rawVal = String(row[mapping.BeamCategory]).trim();
-          const numVal = parseFloat(rawVal);
-          if (legends?.beam?.[rawVal] !== undefined) {
-            const customBw = parseFloat(legends.beam[rawVal]);
-            if (!isNaN(customBw) && customBw > 0) bw = customBw;
-          } else if (!isNaN(numVal) && numVal > 0) {
-            bw = numVal;
+        let bw = baseBw;
+        if (beamCatCol && row[beamCatCol] !== undefined) {
+          const rawVal = String(row[beamCatCol]).trim();
+          const legendVal = beamLegend?.[rawVal];
+          if (legendVal !== undefined) {
+            const customBw = parseFloat(legendVal);
+            if (customBw > 0) bw = customBw;
+          } else {
+            const numVal = parseFloat(rawVal);
+            if (numVal > 0) bw = numVal;
           }
         }
 
         // 2. Radius calculation
-        let rad = Number(defaultRadius) || 120;
-        if (radiusMode !== 'default' && mapping?.RadiusCategory && row[mapping.RadiusCategory] !== undefined) {
-          const rawVal = String(row[mapping.RadiusCategory]).trim();
-          const numVal = parseFloat(rawVal);
-          if (legends?.radius?.[rawVal] !== undefined) {
-            const customRad = parseFloat(legends.radius[rawVal]);
-            if (!isNaN(customRad) && customRad > 0) rad = customRad;
-          } else if (!isNaN(numVal) && numVal > 0) {
-            rad = numVal;
+        let rad = baseRad;
+        if (radCatCol && row[radCatCol] !== undefined) {
+          const rawVal = String(row[radCatCol]).trim();
+          const legendVal = radLegend?.[rawVal];
+          if (legendVal !== undefined) {
+            const customRad = parseFloat(legendVal);
+            if (customRad > 0) rad = customRad;
+          } else {
+            const numVal = parseFloat(rawVal);
+            if (numVal > 0) rad = numVal;
           }
         }
 
         // 3. Sector Color calculation
-        let color = defaultSectorColor || '#0ea5e9';
-        if (colorMode !== 'default' && mapping?.ColorCode) {
-          const rawColorVal = getRowVal(row, mapping.ColorCode);
+        let color = baseSectorColor;
+        if (colorCodeCol) {
+          const rawColorVal = row[colorCodeCol];
           if (colorMode === 'range') {
-            const numVal = parseFloat(rawColorVal);
+            const numVal = toNum(rawColorVal);
             if (!isNaN(numVal)) {
-              for (const range of colorRanges) {
-                if (evaluateRangeMatch(numVal, range)) {
-                  color = range.color;
+              for (let r = 0; r < colorRanges.length; r++) {
+                if (evaluateRangeMatch(numVal, colorRanges[r])) {
+                  color = colorRanges[r].color;
                   break;
                 }
               }
             }
-          } else if (rawColorVal !== undefined && legends?.color?.[String(rawColorVal).trim()]) {
-            color = legends.color[String(rawColorVal).trim()];
+          } else if (rawColorVal !== undefined && colorLegend) {
+            const mapped = colorLegend[String(rawColorVal).trim()];
+            if (mapped) color = mapped;
           }
         }
 
         // 4. Sector Beam Polygon
         if (!isNaN(az)) {
-          const polyCoords = calculateSectorPolygon(lat, lon, az, bw, rad);
-          if (Array.isArray(polyCoords) && polyCoords.length > 2) {
-            // MapLibre GeoJSON coordinates require [lon, lat]
-            const geoJsonCoords = polyCoords.map(([pLat, pLon]) => [pLon, pLat]);
-            const first = geoJsonCoords[0];
-            const last = geoJsonCoords[geoJsonCoords.length - 1];
-            if (first[0] !== last[0] || first[1] !== last[1]) {
-              geoJsonCoords.push([first[0], first[1]]);
-            }
-
-            beamFeatures.push({
-              type: 'Feature',
-              properties: {
-                id: `beam-${rowIndex}`,
-                name: site,
-                sector: sector,
-                color: color,
-                azimuth: az,
-                beamwidth: bw,
-                radius: rad,
-                rowIndex,
-              },
-              geometry: {
-                type: 'Polygon',
-                coordinates: [geoJsonCoords],
-              },
-            });
-          }
+          beamFeatures.push({
+            type: 'Feature',
+            properties: {
+              id: `beam-${rowIndex}`,
+              name: site,
+              sector,
+              color,
+              azimuth: az,
+              beamwidth: bw,
+              radius: rad,
+              rowIndex,
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [calculateSectorGeoJsonRing(lat, lon, az, bw, rad, 12)],
+            },
+          });
         }
 
         // Unique sites are rendered together in the GPU circle layer.
-        const siteKey = site && site.length > 0
+        const siteKey = site.length > 0
           ? `site:${site.toLowerCase()}`
           : `coord:${lat.toFixed(6)},${lon.toFixed(6)}`;
 
         if (!sitesProcessed.has(siteKey)) {
           sitesProcessed.add(siteKey);
 
-          // Vector-only marker color (same precedence as KMZ export)
-          let markerColor = defaultSiteColor || '#ffffff';
-          if (siteColorMode !== 'default' && mapping?.SiteColorColumn) {
-            const rawSiteVal = getRowVal(row, mapping.SiteColorColumn);
-            if (rawSiteVal !== undefined && legends?.siteColor?.[String(rawSiteVal).trim()]) {
-              markerColor = legends.siteColor[String(rawSiteVal).trim()];
+          let markerColor = baseSiteColor;
+          if (siteColorCol) {
+            const rawSiteVal = row[siteColorCol];
+            if (rawSiteVal !== undefined && siteColorLegend) {
+              const mapped = siteColorLegend[String(rawSiteVal).trim()];
+              if (mapped) markerColor = mapped;
             }
           }
 
@@ -739,7 +761,7 @@ export const MapView = ({
             },
           });
         }
-      });
+      }
 
       rowsRef.current = data;
       beamsSource.setData({ type: 'FeatureCollection', features: beamFeatures });

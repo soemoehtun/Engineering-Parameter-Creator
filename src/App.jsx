@@ -127,34 +127,11 @@ export const App = () => {
     });
   }, []);
 
-  // Filtered dataset
+  // Filtered dataset (filtered only by selected column + value; search box locates without filtering)
   const filteredData = useMemo(() => {
-    const s = searchTerm.trim().toLowerCase();
-    if (!s && !(filterColumn && filterValue)) return data;
-    return data.filter((row) => {
-      let matchText = true;
-      if (s) {
-        const siteCol = mapping.SiteName || 'SiteName';
-        const secCol = mapping.SectorName || 'SectorName';
-        const site = String(row[siteCol] || '').toLowerCase();
-        const sector = String(row[secCol] || '').toLowerCase();
-
-        if (site.includes(s) || sector.includes(s)) {
-          matchText = true;
-        } else {
-          matchText = Object.values(row).some((v) =>
-            String(v || '').toLowerCase().includes(s)
-          );
-        }
-      }
-
-      let matchColumn = true;
-      if (filterColumn && filterValue) {
-        matchColumn = String(row[filterColumn] ?? '').trim() === filterValue;
-      }
-      return matchText && matchColumn;
-    });
-  }, [data, searchTerm, mapping.SiteName, mapping.SectorName, filterColumn, filterValue]);
+    if (!filterColumn || !filterValue) return data;
+    return data.filter((row) => String(row[filterColumn] ?? '').trim() === filterValue);
+  }, [data, filterColumn, filterValue]);
 
   const uniqueFilterValues = useMemo(() => {
     if (!filterColumn || !data.length) return [];
@@ -168,24 +145,17 @@ export const App = () => {
     [headers]
   );
 
-  // Draw progress simulation
+  // Trigger map draw on the next animation frame without artificial delay
   useEffect(() => {
     if (!isDrawing) return;
-    let progress = 0;
-    setDrawProgress(0);
-    const timer = setInterval(() => {
-      progress += 25;
-      if (progress >= 100) {
-        setDrawProgress(100);
-        setIsDrawing(false);
-        setHasDrawn(true);
-        setDrawTimestamp(Date.now());
-        clearInterval(timer);
-        return;
-      }
-      setDrawProgress(progress);
-    }, 60);
-    return () => clearInterval(timer);
+    setDrawProgress(50);
+    const frame = requestAnimationFrame(() => {
+      setDrawProgress(100);
+      setIsDrawing(false);
+      setHasDrawn(true);
+      setDrawTimestamp(Date.now());
+    });
+    return () => cancelAnimationFrame(frame);
   }, [isDrawing]);
 
   // Handle file data upload & smart column matching
@@ -453,6 +423,8 @@ export const App = () => {
 
             {activeTab === 'style' && (
               <StyleTab
+                baseMap={baseMap}
+                setBaseMap={setBaseMap}
                 defaultBeamwidth={defaultBeamwidth}
                 setDefaultBeamwidth={setDefaultBeamwidth}
                 defaultRadius={defaultRadius}
@@ -546,7 +518,7 @@ export const App = () => {
             data={data}
             filteredData={filteredData}
             mapping={mapping}
-            onSelectSite={(item) => { setFocusedSite(item); }}
+            onSelectSite={(item) => { setFocusedSite({ ...item, _ts: Date.now() }); }}
           />
 
           {/* Map Frame */}

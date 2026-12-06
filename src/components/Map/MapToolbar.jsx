@@ -36,10 +36,10 @@ export const MapToolbar = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Compute search suggestions from loaded data
-  const searchResults = useMemo(() => {
+  // Compute site/sector search suggestions (locates & zooms without filtering the map)
+  const { searchResults, totalMatches } = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term || !filteredData.length) return [];
+    if (!term || !filteredData.length) return { searchResults: [], totalMatches: 0 };
 
     const siteCol = mapping.SiteName || 'SiteName';
     const sectorCol = mapping.SectorName || 'SectorName';
@@ -48,59 +48,43 @@ export const MapToolbar = ({
 
     const matches = [];
     const seen = new Set();
+    let total = 0;
 
     for (let i = 0; i < filteredData.length; i++) {
       const row = filteredData[i];
-      const site = String(row[siteCol] || '');
-      const sector = String(row[sectorCol] || '');
-      const lat = parseFloat(row[latCol]);
-      const lon = parseFloat(row[lonCol]);
+      const site = String(row[siteCol] ?? '').trim();
+      const sector = String(row[sectorCol] ?? '').trim();
+      if (!site.toLowerCase().includes(term) && !sector.toLowerCase().includes(term)) continue;
 
-      let isMatch = false;
-      if (filterColumn) {
-        const val = String(row[filterColumn] || '');
-        if (val.toLowerCase().includes(term)) isMatch = true;
-      } else {
-        if (site.toLowerCase().includes(term) || sector.toLowerCase().includes(term)) {
-          isMatch = true;
-        } else {
-          // Check any cell
-          for (const key of Object.keys(row)) {
-            if (String(row[key] || '').toLowerCase().includes(term)) {
-              isMatch = true;
-              break;
-            }
-          }
-        }
-      }
+      const lat = parseFloat(String(row[latCol] ?? '').trim().replace(',', '.'));
+      const lon = parseFloat(String(row[lonCol] ?? '').trim().replace(',', '.'));
+      const key = `${site}_${sector}_${lat}_${lon}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      total++;
 
-      if (isMatch) {
-        const key = `${site}_${sector}_${lat}_${lon}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          matches.push({
-            site: site || sector || `Item ${i + 1}`,
-            sector: sector || site,
-            lat: isNaN(lat) ? null : lat,
-            lon: isNaN(lon) ? null : lon,
-            row,
-          });
-          if (matches.length >= 30) break;
-        }
+      if (matches.length < 30) {
+        matches.push({
+          site: site || sector || `Item ${i + 1}`,
+          sector: sector || site,
+          lat: Number.isFinite(lat) ? lat : null,
+          lon: Number.isFinite(lon) ? lon : null,
+          row,
+        });
       }
     }
-    return matches;
-  }, [searchTerm, filteredData, mapping, filterColumn]);
+    return { searchResults: matches, totalMatches: total };
+  }, [searchTerm, filteredData, mapping]);
 
   const handleSelect = (item) => {
-    setSearchTerm(item.site);
+    const term = searchTerm.trim().toLowerCase();
+    const matchedSectorOnly = item.sector && item.sector.toLowerCase().includes(term) && !item.site.toLowerCase().includes(term);
+    setSearchTerm(matchedSectorOnly ? item.sector : item.site);
     setIsDropdownOpen(false);
     if (onSelectSite && item.lat !== null && item.lon !== null) {
       onSelectSite(item);
     }
   };
-
-  const activeCount = filteredData.length;
 
   return (
     <div className="map-toolbar map-toolbar-minimal">
@@ -110,7 +94,7 @@ export const MapToolbar = ({
         <Search size={15} className="toolbar-search-icon" aria-hidden="true" />
         <input
           type="text"
-          aria-label="Search sites or fields"
+          aria-label="Search site or sector"
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
@@ -127,7 +111,7 @@ export const MapToolbar = ({
               setIsDropdownOpen(false);
             }
           }}
-          placeholder="Search site name or any field…"
+          placeholder="Search site or sector…"
         />
         {searchTerm && (
           <button
@@ -145,7 +129,7 @@ export const MapToolbar = ({
         {/* Dropdown Suggestions */}
         {isDropdownOpen && searchTerm.trim() && searchResults.length > 0 && (
           <div className="search-dropdown" aria-label="Search results">
-            <div className="search-dropdown-heading"><span>Search results</span><span>{activeCount.toLocaleString()} matching points</span></div>
+            <div className="search-dropdown-heading"><span>Search results</span><span>{totalMatches.toLocaleString()} {totalMatches === 1 ? 'match' : 'matches'}</span></div>
             {searchResults.map((item, idx) => (
               <button type="button"
                 key={`${item.site}_${item.sector}_${idx}`}

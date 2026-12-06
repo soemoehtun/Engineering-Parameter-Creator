@@ -21,17 +21,26 @@ export const buildEarthBalloonStyle = () => (
 export const EARTH_BALLOON_STYLE = '<BalloonStyle><bgColor>ffffffff</bgColor><textColor>ff000000</textColor><text><![CDATA[$[description]]]></text></BalloonStyle>';
 export const EARTH_EMPTY_SNIPPET = '<Snippet maxLines="0"/>';
 
+// Pre-compile column list and escaped label prefixes once per export so large
+// datasets avoid repeated Set allocations and label escaping on every row.
+export const compileEarthBalloonBody = (columns = []) => {
+  const fields = [...new Set(columns)].filter(Boolean);
+  if (!fields.length) return () => '<div>No additional information.</div>';
+  const prefixes = fields.map((column) => `<tr><td>${escapeXml(formatFieldLabel(column))} = `);
+  return (row = {}) => {
+    let html = '<table class="kmz-attributes" cellpadding="0" cellspacing="0">';
+    for (let i = 0; i < fields.length; i++) {
+      html += `${prefixes[i]}${escapeXml(row[fields[i]] ?? '')}</td></tr>`;
+    }
+    return `${html}</table>`;
+  };
+};
+
 // Compact inner HTML stored in each Placemark <description> when paired with
 // buildEarthBalloonStyle() on a shared <Style>.
-export const buildEarthBalloonBody = ({ row = {}, columns = [] }) => {
-  const fields = [...new Set(columns)].filter(Boolean);
-  const rows = fields.map((column) => (
-    `<tr><td>${escapeXml(formatFieldLabel(column))} = ${escapeXml(row[column] ?? '')}</td></tr>`
-  )).join('');
-  return rows
-    ? `<table class="kmz-attributes" cellpadding="0" cellspacing="0">${rows}</table>`
-    : '<div>No additional information.</div>';
-};
+export const buildEarthBalloonBody = ({ row = {}, columns = [] }) => (
+  compileEarthBalloonBody(columns)(row)
+);
 
 // Full standalone HTML balloon matching the GSM single-column Field = Value layout.
 export const buildEarthBalloon = ({ title, row = {}, columns = [] }) => (

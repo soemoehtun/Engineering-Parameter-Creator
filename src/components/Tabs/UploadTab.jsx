@@ -36,23 +36,34 @@ export const UploadTab = ({
   const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve, 0));
   const processData = async (rows, cols, name, currentSheet = '') => {
     const cleanCols = (cols || []).map(cleanHeader).filter(Boolean);
-
-    // Normalize each row's keys so they match trimmed column names
-    const validRows = [];
     const list = rows || [];
+    const validRows = [];
+    const keyCache = new Map();
+    const resolveKey = (raw) => {
+      let clean = keyCache.get(raw);
+      if (clean === undefined) {
+        clean = cleanHeader(raw);
+        keyCache.set(raw, clean);
+      }
+      return clean;
+    };
+
     setImportProgress({ phase: 'prepare', label: 'Preparing records', name, percent: 0 });
     for (let i = 0; i < list.length; i++) {
       const row = list[i];
       const cleanRow = {};
-      Object.entries(row).forEach(([k, v]) => {
-        const cleanKey = cleanHeader(k);
+      let hasValue = false;
+      for (const rawKey in row) {
+        const cleanKey = resolveKey(rawKey);
         if (cleanKey) {
-          cleanRow[cleanKey] = v;
+          const val = row[rawKey];
+          cleanRow[cleanKey] = val;
+          if (!hasValue && val !== '' && val !== null && val !== undefined) hasValue = true;
         }
-      });
+      }
       if (row[GIS_FEATURE]) cleanRow[GIS_FEATURE] = row[GIS_FEATURE];
-      if (Object.values(cleanRow).some((v) => v !== '' && v !== null && v !== undefined)) validRows.push(cleanRow);
-      if ((i + 1) % 2000 === 0) {
+      if (hasValue) validRows.push(cleanRow);
+      if ((i + 1) % 15000 === 0) {
         setImportProgress({ phase: 'prepare', label: 'Preparing records', name, percent: Math.round(100 * (i + 1) / list.length) });
         await yieldToBrowser();
       }
@@ -77,7 +88,7 @@ export const UploadTab = ({
       Papa.parse(file, {
         header: true,
         skipEmptyLines: true,
-        transformHeader: cleanHeader,
+        worker: true,
         complete: async (results) => {
           try { await processData(results.data, results.meta.fields || [], file.name); }
           catch (err) { alert('Error preparing CSV file: ' + err.message); setImportProgress(null); }
@@ -93,7 +104,7 @@ export const UploadTab = ({
       reader.onerror = () => { alert('Unable to read the spreadsheet.'); setImportProgress(null); };
       reader.onload = async (evt) => {
         try {
-          const wb = XLSX.read(evt.target.result, { type: 'binary' });
+          const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', dense: true });
           setWorkbook(wb);
           setSheetNames(wb.SheetNames || []);
           const firstSheet = wb.SheetNames[0] || '';
@@ -111,7 +122,7 @@ export const UploadTab = ({
           setImportProgress(null);
         }
       };
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     } else if (ext === 'kml' || ext === 'kmz') {
       readKmlDocuments(file, { withAssets: true }).then(async (documents) => {
         const rows = [];

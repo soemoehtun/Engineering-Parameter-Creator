@@ -21,6 +21,26 @@ export const calculateSectorPolygon = (lat, lon, az, bw = 65, radMeters = 120, s
   return coords;
 };
 
+// Direct [lon, lat] closed GeoJSON ring without intermediate array remapping.
+export const calculateSectorGeoJsonRing = (lat, lon, az, bw = 65, radMeters = 120, segments = 12) => {
+  const bwNum = Number(bw) || 65;
+  const halfBw = bwNum * 0.5;
+  const radNum = Number(radMeters) || 120;
+  const invLatDegm = 1 / 111320;
+  const lonDegm = 111320 * Math.cos(lat * 0.017453292519943295);
+  const invLonDegm = 1 / (lonDegm || 111320);
+  const step = bwNum / segments;
+  const startAng = az - halfBw;
+  const ring = new Array(segments + 3);
+  ring[0] = [lon, lat];
+  for (let i = 0; i <= segments; i++) {
+    const mathAng = (90 - (startAng + step * i)) * 0.017453292519943295;
+    ring[i + 1] = [lon + Math.cos(mathAng) * radNum * invLonDegm, lat + Math.sin(mathAng) * radNum * invLatDegm];
+  }
+  ring[segments + 2] = [lon, lat];
+  return ring;
+};
+
 export const evaluateRangeMatch = (numVal, range) => {
   if (isNaN(numVal)) return false;
   const rMin = range.min !== '' && range.min !== undefined ? parseFloat(range.min) : null;
