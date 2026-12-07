@@ -79,7 +79,7 @@ const textWithLineBreaks = (node) => {
   return blockTags.has(node.nodeName) ? `\n${text}\n` : text;
 };
 
-const readDescription = (pm, addField, template) => {
+const readDescription = (pm, addField, template, sectorGroups) => {
   const desc = elements(pm, 'description')[0];
   if (!desc) return;
   // CDATA normally contains HTML; direct XML child elements must retain their markup.
@@ -93,8 +93,26 @@ const readDescription = (pm, addField, template) => {
     return;
   }
   template.innerHTML = markup;
-  // Derived neighbor tables are presentation content, not source attributes.
-  for (const section of template.content.querySelectorAll('[data-kmz-neighbors]')) section.remove();
+  // Extract grouped sector neighbor sections (e.g. "TEST_0086_A1/A2/A3 · 101° (3)" + neighbor table).
+  for (const table of Array.from(template.content.querySelectorAll('table'))) {
+    const trs = Array.from(table.querySelectorAll('tr'));
+    if (!trs.length) continue;
+    const parsedNeighbors = [];
+    for (const tr of trs) {
+      const txt = (tr.textContent || '').trim();
+      const m = txt.match(/^(\d+)\.\s+(.+?)\s*[=:]\s*(.+)$/);
+      if (m) parsedNeighbors.push({ rank: m[1], name: m[2].trim(), dist: m[3].trim() });
+    }
+    if (parsedNeighbors.length === trs.length && parsedNeighbors.length > 0) {
+      const prevEl = table.previousElementSibling;
+      const heading = (prevEl?.textContent || '').trim();
+      if (heading && !/^nearest sites in\b/i.test(heading)) {
+        sectorGroups.push({ title: heading, neighbors: parsedNeighbors });
+        prevEl?.remove();
+        table.remove();
+      }
+    }
+  }
   let count = 0;
   const add = (key, value) => { addField(key, value, true); count++; };
   for (const line of template.content.querySelectorAll('[data-kmz-field]')) {
@@ -125,10 +143,11 @@ const readDescription = (pm, addField, template) => {
   }
   const plain = textWithLineBreaks(template.content).replace(/\u00a0/g, ' ');
   for (const [key, value] of parseDescriptionLines(plain)) add(key, value);
-  if (!count && plain.trim()) addField('Description', plain.trim(), true);
+  if (!count && !sectorGroups.length && plain.trim()) addField('Description', plain.trim(), true);
 };
 
 const validPosition = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+const isDerivedNeighborKey = (key) => /^\d+\.\s+/.test(key.trim());
 
 function* parseKmlRecords(text, assets = new Map()) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -148,12 +167,22 @@ function* parseKmlRecords(text, assets = new Map()) {
     const hasGeometryPosition = Boolean(coord[0] && coord[1] && validPosition(lat, lon));
     const name = firstText(pm, 'name') || `KML-${index + 1}`;
     const fields = Object.create(null);
+    const ownEntries = [];
+    const ownSeen = new Set();
     const addField = (key, value, allowEmpty = false) => {
       key = key.trim();
-      if (key && !['__proto__', 'prototype', 'constructor'].includes(key) && (allowEmpty || value !== '')) fields[key] = value;
+      if (key && !['__proto__', 'prototype', 'constructor'].includes(key) && (allowEmpty || value !== '')) {
+        fields[key] = value;
+        const sig = `${key}\0${value}`;
+        if (!ownSeen.has(sig)) {
+          ownSeen.add(sig);
+          ownEntries.push([key, value]);
+        }
+      }
     };
-    // Recover fields from standard KML extended data and our exported popup tables.
-    readDescription(pm, addField, template);
+    const sectorGroups = [];
+    // Recover fields from standard KML extended data and exported popup tables.
+    readDescription(pm, addField, template, sectorGroups);
     // Structured KML attributes have precedence over presentation text.
     for (const data of elements(pm, 'Data')) addField(data.getAttribute('name') || '', firstText(data, 'value'), true);
     for (const data of elements(pm, 'SimpleData')) addField(data.getAttribute('name') || '', data.textContent.trim(), true);
@@ -163,7 +192,10 @@ function* parseKmlRecords(text, assets = new Map()) {
     const cellName = getField(indexed, ['cellname', 'sectorname', 'cellid', 'sectorid', 'cell', 'sector']);
     const latitude = getField(indexed, ['latitude', 'lat']);
     const longitude = getField(indexed, ['longitude', 'long', 'lon', 'lng']);
-    records.push({ name, siteName, cellName, latitude, longitude, point: Boolean(point) && !polygon, polygon: Boolean(polygon), fields, lat: hasGeometryPosition ? lat : '', lon: hasGeometryPosition ? lon : '', key: hasGeometryPosition ? `${lat.toFixed(6)},${lon.toFixed(6)}` : null, appearance: readKmlAppearance(pm, name, styles, assets) });
+    const appearance = readKmlAppearance(pm, name, styles, assets);
+    appearance.ownEntries = ownEntries;
+    appearance.sectorGroups = sectorGroups;
+    records.push({ name, siteName, cellName, latitude, longitude, point: Boolean(point) && !polygon, polygon: Boolean(polygon), fields, ownEntries, sectorGroups, lat: hasGeometryPosition ? lat : '', lon: hasGeometryPosition ? lon : '', key: hasGeometryPosition ? `${lat.toFixed(6)},${lon.toFixed(6)}` : null, appearance });
     if ((index + 1) % 500 === 0) yield .8 * (index + 1) / placemarks.length;
   }
   const sitesByPosition = new Map();
@@ -183,7 +215,19 @@ function* parseKmlRecords(text, assets = new Map()) {
   for (let index = 0; index < records.length; index++) {
     const record = records[index];
     const site = matched.get(record);
-    const { SiteName, CellName, Latitude, Longitude, ...fields } = { ...site?.fields, ...record.fields };
+    // Keep only non-derived attributes from the site point when the polygon lacks its own fields.
+    const siteAttrs = Object.create(null);
+    if (site && Object.keys(record.fields).length === 0) {
+      for (const [k, v] of Object.entries(site.fields)) {
+        if (!isDerivedNeighborKey(k)) siteAttrs[k] = v;
+      }
+    }
+    const merged = { ...siteAttrs, ...record.fields };
+    const { SiteName, CellName, Latitude, Longitude, ...rawFields } = merged;
+    const fields = Object.create(null);
+    for (const [k, v] of Object.entries(rawFields)) {
+      if (!isDerivedNeighborKey(k)) fields[k] = v;
+    }
     const { latitude, longitude } = record;
     const fromAttributes = latitude !== undefined && longitude !== undefined && validPosition(Number(latitude), Number(longitude));
     const lat = fromAttributes ? Number(latitude) : record.lat;

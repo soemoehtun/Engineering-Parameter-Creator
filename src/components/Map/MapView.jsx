@@ -13,7 +13,7 @@ import { MapTools } from './MapTools';
 import { MapNavigation } from './MapNavigation';
 import { getMapMarkerStyles, siteMarkerKey, DEFAULT_SITE_ICON } from '../../utils/siteMarkers';
 import { calculateSectorGeoJsonRing, evaluateRangeMatch } from '../../utils/geo';
-import { prepareOriginalRenderData, visibleOriginalFeatures } from '../../utils/gisAppearance';
+import { GIS_FEATURE, prepareOriginalRenderData, visibleOriginalFeatures } from '../../utils/gisAppearance';
 
 if (typeof maplibregl.setWorkerUrl === 'function' && !maplibregl.getWorkerUrl()) {
   maplibregl.setWorkerUrl(maplibreWorkerUrl);
@@ -91,6 +91,8 @@ export const MapView = ({
   const containerRef = useRef(null);
   const mapInst = useRef(null);
   const [selectedFeature, setSelectedFeature] = useState(null);
+  const selectedFeatureRef = useRef(null);
+  selectedFeatureRef.current = selectedFeature;
   const [mapReady, setMapReady] = useState(false);
   const boundsRef = useRef(null);
   const hasFittedRef = useRef(false);
@@ -343,15 +345,63 @@ export const MapView = ({
         const features = map.queryRenderedFeatures(event.point, {
           layers: ['ep-original-icon', 'ep-original-point', 'ep-original-overview', 'ep-original-fill', 'ep-original-line', 'ep-sites-icons', 'ep-sites-circle', 'ep-beams-fill'],
         });
+        const origHits = features.filter((item) => item.layer.id.startsWith('ep-original-'));
+        if (origHits.length > 0 && !features.some((item) => item.layer.id === 'ep-sites-icons' || item.layer.id === 'ep-sites-circle')) {
+          // Prefer direct point hits over polygons/lines and cycle overlapping features.
+          const pointHits = origHits.filter((item) => item.layer.id === 'ep-original-icon' || item.layer.id === 'ep-original-point');
+          const pool = pointHits.length > 0 ? pointHits : origHits;
+          const unique = [];
+          const seenRow = new Set();
+          for (const item of pool) {
+            const p = item.properties || {};
+            const rowIndex = Number(p.rowIndex);
+            if (!Number.isFinite(rowIndex) || seenRow.has(rowIndex)) continue;
+            const rowData = rowsRef.current[rowIndex];
+            if (!rowData) continue;
+            seenRow.add(rowIndex);
+            const isPoint = item.layer.id === 'ep-original-icon' || item.layer.id === 'ep-original-point';
+            const color = isPoint
+              ? (p.markerColor || '#6366f1')
+              : (p.color || p.fillColor || p.lineColor || '#0ea5e9');
+            unique.push({
+              title: String(p.name || rowData.SiteName || `Feature ${rowIndex + 1}`),
+              kind: String(p.kind || 'Feature'),
+              color: String(color),
+              rowIndex,
+              rowData,
+            });
+          }
+          if (unique.length > 0) {
+            const curRow = selectedFeatureRef.current?.isOriginalGis ? selectedFeatureRef.current.rowIndex : undefined;
+            const curIdx = curRow !== undefined ? unique.findIndex((u) => u.rowIndex === curRow) : -1;
+            const pick = curIdx >= 0 && unique.length > 1 ? unique[(curIdx + 1) % unique.length] : unique[0];
+            const original = pick.rowData[GIS_FEATURE];
+            let entries = Array.isArray(original?.ownEntries) ? original.ownEntries : [];
+            const sectorGroups = Array.isArray(original?.sectorGroups) ? original.sectorGroups : [];
+            if (!entries.length && !sectorGroups.length) {
+              entries = Object.entries(pick.rowData)
+                .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+                .map(([k, v]) => [k, String(v)]);
+            }
+            setSelectedFeature({
+              title: pick.title,
+              kind: pick.kind,
+              color: pick.color,
+              rowIndex: pick.rowIndex,
+              rowData: pick.rowData,
+              isOriginalGis: true,
+              entries,
+              sectorGroups,
+              coordinates: [event.lngLat.lng, event.lngLat.lat],
+            });
+            return;
+          }
+        }
         const feature = features.find((item) => item.layer.id === 'ep-sites-icons' || item.layer.id === 'ep-sites-circle') || features[0];
         if (!feature) return;
         const properties = feature.properties || {};
         const rowData = rowsRef.current[properties.rowIndex];
         if (!rowData) return;
-        if (feature.layer.id.startsWith('ep-original-')) {
-          selectFeature(properties.name, rowData, properties.kind || 'Feature', [event.lngLat.lng, event.lngLat.lat]);
-          return;
-        }
         const isSite = feature.layer.id === 'ep-sites-circle' || feature.layer.id === 'ep-sites-icons';
         selectFeature(isSite ? properties.name : properties.sector || properties.name,
           rowData, isSite ? 'Site' : 'Sector',
@@ -939,27 +989,104 @@ export const MapView = ({
       {selectedFeature && (
         <aside className="map-information-panel" aria-labelledby="map-information-title" onKeyDown={(event) => { if (event.key === 'Escape') setSelectedFeature(null); }}>
           <header className="map-information-header">
-            <span className="map-information-dot" aria-hidden="true" />
+            <span
+              className="map-information-dot"
+              style={selectedFeature.color ? { background: selectedFeature.color } : undefined}
+              aria-hidden="true"
+            />
             <div className="map-information-identity">
               <h2 id="map-information-title">{selectedFeature.title}</h2>
             </div>
             <button type="button" aria-label="Close information panel" onClick={() => setSelectedFeature(null)}><X size={16} strokeWidth={2.2} /></button>
           </header>
           <div className="map-information-content">
-            <h3>{selectedFeature.kind} attributes</h3>
-            <dl className="map-attribute-grid">
-              {(() => {
-                const columns = selectedFeature.kind === 'Site' ? mapping.sitePopupCols : mapping.sectorPopupCols;
-                return (columns?.length ? columns : Object.keys(selectedFeature.rowData || {})).filter((column) => {
-                  const value = selectedFeature.rowData?.[column];
-                  return value !== undefined && value !== null && String(value).trim() !== '';
-                }).map((column) => (
-                  <div className="map-attribute" key={column}>
-                    <dt>{column}</dt><dd>{String(selectedFeature.rowData[column])}</dd>
-                  </div>
-                ));
-              })()}
-            </dl>
+            {selectedFeature.isOriginalGis ? (() => {
+              const allEntries = selectedFeature.entries || [];
+              const attrEntries = allEntries.filter(([k]) => !/^\d+\.\s+/.test(String(k).trim()));
+              const neighborEntries = allEntries.filter(([k]) => /^\d+\.\s+/.test(String(k).trim()));
+              const sectorGroups = selectedFeature.sectorGroups || [];
+              return (
+                <>
+                  {attrEntries.length > 0 && (
+                    <div className="map-info-section">
+                      <h3>{selectedFeature.kind} attributes</h3>
+                      <dl className="map-attribute-grid">
+                        {attrEntries.map(([col, val], idx) => (
+                          <div className="map-attribute" key={`${col}-${idx}`}>
+                            <dt>{col}</dt><dd>{val}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+                  {sectorGroups.length > 0 && (
+                    <div className="map-info-section">
+                      <h3>Sectors &amp; Nearest Sites ({sectorGroups.length})</h3>
+                      <div className="map-sector-groups">
+                        {sectorGroups.map((group, gIdx) => {
+                          const cleanTitle = String(group.title || '').replace(/\s*\(\d+\)\s*$/, '');
+                          return (
+                            <div className="map-sector-group" key={`${group.title}-${gIdx}`}>
+                              <div className="map-sector-header">
+                                <span className="map-sector-header-name">{cleanTitle}</span>
+                                <span className="map-sector-header-meta">{group.neighbors.length}</span>
+                              </div>
+                              <div className="map-neighbor-list">
+                                {group.neighbors.map((n, nIdx) => (
+                                  <div className="map-neighbor-row" key={`${n.name}-${nIdx}`}>
+                                    <span className="map-neighbor-name">
+                                      <span className="map-neighbor-rank">{n.rank}</span>
+                                      <strong className="map-neighbor-id">{n.name}</strong>
+                                    </span>
+                                    <span className="map-neighbor-dist">{n.dist}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {neighborEntries.length > 0 && (
+                    <div className="map-info-section">
+                      <h3>Nearest Sites ({neighborEntries.length})</h3>
+                      <div className="map-neighbor-list">
+                        {neighborEntries.map(([col, val], idx) => {
+                          const m = String(col).match(/^(\d+)\.\s+(.+)$/);
+                          return (
+                            <div className="map-neighbor-row" key={`${col}-${idx}`}>
+                              <span className="map-neighbor-name">
+                                {m && <span className="map-neighbor-rank">{m[1]}</span>}
+                                <strong className="map-neighbor-id">{m ? m[2] : col}</strong>
+                              </span>
+                              <span className="map-neighbor-dist">{val}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })() : (
+              <>
+                <h3>{selectedFeature.kind} attributes</h3>
+                <dl className="map-attribute-grid">
+                  {(() => {
+                    const columns = selectedFeature.kind === 'Site' ? mapping.sitePopupCols : mapping.sectorPopupCols;
+                    return (columns?.length ? columns : Object.keys(selectedFeature.rowData || {})).filter((column) => {
+                      const value = selectedFeature.rowData?.[column];
+                      return value !== undefined && value !== null && String(value).trim() !== '';
+                    }).map((column) => (
+                      <div className="map-attribute" key={column}>
+                        <dt>{column}</dt><dd>{String(selectedFeature.rowData[column])}</dd>
+                      </div>
+                    ));
+                  })()}
+                </dl>
+              </>
+            )}
           </div>
         </aside>
       )}
