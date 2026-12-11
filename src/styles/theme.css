@@ -118,8 +118,11 @@
 [data-theme="dark"] .sidebar :is(.saved-gis-name,.saved-gis-file-heading,.saved-gis-details button:not(:last-child)) { color: var(--window-accent); }
 [data-theme="dark"] .check-row input { border-color: #70849c; }
 [data-theme="dark"] .check-row input:checked { background: #387ec4; border-color: #387ec4; }
+[data-theme="dark"] .range-setting > div > span:last-child { color: var(--window-accent); }
 [data-theme="dark"] .range-setting input[type="range"]::-webkit-slider-runnable-track { background: #465a70; }
-[data-theme="dark"] .range-setting input[type="range"]::-webkit-slider-thumb { background: #90bfff; }
+[data-theme="dark"] .range-setting input[type="range"]::-webkit-slider-thumb { background: var(--window-accent); border-color: var(--heritage-surface); box-shadow: 0 0 0 1px #90bfff55; }
+[data-theme="dark"] .range-setting input[type="range"]::-moz-range-track { background: #465a70; }
+[data-theme="dark"] .range-setting input[type="range"]::-moz-range-thumb { background: var(--window-accent); border-color: var(--heritage-surface); box-shadow: 0 0 0 1px #90bfff55; }
 [data-theme="dark"] .action-button:disabled { background: #354253; color: #a9b7c9; border-color: var(--window-border); }
 [data-theme="dark"] :is(.search-dropdown,.map-information-panel,.map-data-preview,.map-tool-panel,.guidelines-dialog,.earth-icon-dialog) { background: var(--heritage-surface); color: var(--window-ink); border-color: var(--window-border); }
 [data-theme="dark"] :is(.search-dropdown-item,.search-dropdown-footer) { border-color: var(--window-border); }
@@ -636,22 +639,50 @@
 
 .style-panel .site-icon-circle { width: 30px; height: 20px; border-radius: 2px; }
 
-/* Compact typography across the workspace. */
-.app-shell { font-size: 11px; }
-.app-shell .app-header .brand-name { font-size: 14px; }
-.app-shell .sidebar .intro-section h1 { font-size: 16px; }
-.app-shell .sidebar .intro-section p { font-size: 10px; }
-.app-shell .sidebar .tabs button, .app-shell .sidebar .tabs button.active { font-size: 9px; }
-.app-shell .sidebar :is(.field-label,.mapping-label label,.setting-pair label,.import-upload-label,.analysis-tab,.action-button,.import-file-actions button,.import-sample,.cat-name) { font-size: 10px; }
-.app-shell .sidebar :is(.field-control,.import-select-wrap select,.setting-pair select,.setting-number input) { font-size: 10px; }
-.app-shell .sidebar :is(.field-help,.setting-pair label span,.import-help,.import-summary,.check-row small) { font-size: 9px; }
-.app-shell .sidebar .check-row strong { font-size: 10px; }
-.app-shell .sidebar .import-file-description strong { font-size: 10px; }
-.app-shell .sidebar .import-file-description span { font-size: 9px; }
+/* Typography scale matched to Sector To Site Distance reference. */
+.app-shell { font-size: 10px; }
+.app-shell .app-header .brand-name { font-size: 12px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+.app-shell .sidebar .intro-section h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.35; }
+.app-shell .sidebar .intro-section p { font-size: 9px; line-height: 1.6; }
+.app-shell .sidebar .tabs button, .app-shell .sidebar .tabs button.active { font-size: 8px; font-weight: 700; }
+.app-shell .sidebar .section-kicker { font-size: 8px !important; font-weight: 750; letter-spacing: .08em; }
+.app-shell .sidebar .export-panel .border-top > .section-kicker { font-size: 9px !important; font-weight: 750; letter-spacing: .08em; }
+.app-shell .sidebar :is(.field-label,.mapping-label label,.setting-pair label,.import-upload-label,.range-setting > div,.cat-name,.check-row strong) { font-size: 9px; }
+.app-shell .sidebar .export-panel .field-label { font-size: 10px; font-weight: 700; }
+.app-shell .sidebar :is(.field-control,.import-select-wrap select,.setting-pair select,.setting-number input) { font-size: 9px; }
+.app-shell .sidebar .export-panel :is(.field-control,select,input) { font-size: 10px; }
+.app-shell .sidebar :is(.field-help,.setting-pair label span,.mapping-label span,.import-help,.import-summary,.import-upload-label span:last-child,.import-drop-hint,.import-format-note,.check-row small) { font-size: 8px; line-height: 1.5; }
+.app-shell .sidebar .export-panel .field-help { font-size: 9px; line-height: 1.5; }
+.app-shell .sidebar .check-row strong { font-size: 9px; }
+.app-shell .sidebar .style-panel .check-row > span { line-height: 1.5; }
+.app-shell .sidebar .style-panel .check-row strong { margin-right: 6px; }
+.app-shell .sidebar .check-list-wrap .check-row span { font-size: 9px; font-weight: 600; }
+.app-shell .sidebar .analysis-tab { font-size: 9px; }
+.app-shell .sidebar .action-button { font-size: 10px; font-weight: 700; }
+.app-shell .sidebar :is(.secondary-button,.import-file-actions button,.import-sample) { font-size: 9px; }
+.app-shell .sidebar .coordinate-panel .cat-reset { font-size: 8px; font-weight: 650; }
+.app-shell .sidebar .coordinate-panel .popup-fields-empty { font-size: 9px; line-height: 1.5; }
+.app-shell .sidebar .file-input-panel .import-dropzone.is-empty strong { font-size: 10px; font-weight: 700; line-height: 1.5; }
+.app-shell .sidebar .file-input-panel .import-dropzone.is-empty .import-format-note { font-size: 7px; font-weight: 400; line-height: 1.4; letter-spacing: 0; }
+.app-shell .sidebar .import-file-description strong { font-size: 9px; font-weight: 700; }
+.app-shell .sidebar .import-file-description span { font-size: 8px; }
+.app-shell .sidebar .site-icon-selector strong { font-size: 9px; }
+.app-shell .sidebar .site-icon-selector small { font-size: 8px; }
+.app-shell .sidebar .site-icon-change { font-size: 9px; }
+.app-shell .sidebar .saved-gis-name { font-size: 9.5px; }
+.app-shell .sidebar .saved-gis-details { font-size: 8px; }
 :root .app-shell .map-toolbar-minimal .map-search input { font-size: 11px; }
-:root .app-shell .map-toolbar-minimal .status-filter select { font-size: 10px; }
-.app-shell .data-preview-scroll table { font-size: 10px; }
-.app-shell :is(.data-preview-heading,.data-preview-pagination,.data-preview-search input) { font-size: 10px; }
+:root .app-shell .map-toolbar-minimal .status-filter select { font-size: 10px; font-weight: 500; }
+:root .app-shell .map-toolbar-minimal .toolbar-search-group .toolbar-count { font-size: 9.5px; }
+:root .app-shell .map-toolbar-minimal .toolbar-count strong { font-size: 11px; }
+.app-shell .earth-map-status { font: 400 9px/1.4 SFMono-Regular, Consolas, Liberation Mono, monospace; }
+.app-shell .map-canvas-pane .map-status-scale .maplibregl-ctrl-scale,
+.app-shell .map-canvas-pane .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { font: 400 9px/1.4 SFMono-Regular, Consolas, Liberation Mono, monospace; }
+.app-shell .map-information-panel .map-information-identity h2 { font-size: 12px; line-height: 1.35; }
+.app-shell .map-information-content h3 { font-size: 9.5px; letter-spacing: .05em; }
+.app-shell .map-attribute :is(dt, dd) { font-size: 10px; line-height: 1.45; }
+.app-shell .data-preview-scroll table { font-size: 9.5px; }
+.app-shell :is(.data-preview-heading,.data-preview-pagination,.data-preview-search input) { font-size: 9.5px; }
 
 /* Match the navigation and search rows to the reference height. */
 .app-shell .sidebar .tabs { height: 52px; min-height: 52px; flex: 0 0 52px; }
@@ -663,11 +694,11 @@
 :root .app-shell .map-toolbar-minimal .map-search input,
 :root .app-shell .map-toolbar-minimal .status-filter select { height: 30px; }
 :root .app-shell .map-toolbar-minimal .toolbar-search-group .toolbar-divider { height: 22px; }
-.app-shell .sidebar .intro-section .intro-step { margin: 0 0 8px; color: var(--window-accent); font-size: 9px !important; font-weight: 750; letter-spacing: .1em; line-height: 1.5; }
+.app-shell .sidebar .intro-section .intro-step { margin: 0 0 8px; color: var(--window-accent); font-size: 8px !important; font-weight: 750; letter-spacing: .1em; line-height: 1.5; }
 
 /* Quick fill-color selection, with a native custom color picker. */
 .fill-color-picker { margin: 2px 0 6px; }
-.fill-color-label { margin-bottom: 10px; color: var(--theme-text, #395652); font-size: 10px; font-weight: 700; }
+.fill-color-label { margin-bottom: 10px; color: var(--theme-text, #395652); font-size: 9px; font-weight: 750; }
 .fill-color-palette { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; align-items: center; }
 .fill-color-swatch, .fill-color-custom { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; cursor: pointer; }
 .fill-color-swatch:hover { transform: translateY(-1px); }

@@ -51,6 +51,11 @@
 :root .app-shell .sidebar .action-button:hover:not(:disabled) { filter: brightness(.95); }
 :root .app-shell .sidebar .action-button:disabled { background: var(--gis-segment); border-color: transparent; color: var(--theme-muted); opacity: 1; }
 :root .app-shell .sidebar .check-row input:checked { background: var(--window-accent); border-color: var(--window-accent); }
+:root .app-shell .sidebar .range-setting > div > span:last-child { color: var(--window-accent); font-weight: 700; }
+:root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-webkit-slider-runnable-track { background: #dce5e2; }
+:root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-moz-range-track { background: #dce5e2; }
+:root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-webkit-slider-thumb { background: var(--window-accent); border: 2px solid #fff; box-shadow: 0 0 0 1px #0f938233; }
+:root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-moz-range-thumb { background: var(--window-accent); border: 2px solid #fff; box-shadow: 0 0 0 1px #0f938233; }
 :root .app-shell .map-toolbar.map-toolbar-minimal { background: var(--heritage-surface); border-color: var(--window-border); }
 :root .app-shell .map-toolbar-minimal .map-search input { color: var(--theme-text); }
 :root .app-shell .map-toolbar-minimal .map-search input::placeholder,

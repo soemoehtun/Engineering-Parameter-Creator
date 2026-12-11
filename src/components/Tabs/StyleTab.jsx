@@ -198,7 +198,7 @@ export const StyleTab = ({
                       placeholder="Search categories..."
                       value={beamSearch}
                       onChange={(e) => setBeamSearch(e.target.value)}
-                      style={{ height: '26px', fontSize: '10px', paddingLeft: '22px' }}
+                      style={{ height: '26px', fontSize: '9px', paddingLeft: '22px' }}
                     />
                     <Search
                       size={11}
@@ -208,7 +208,7 @@ export const StyleTab = ({
                 )}
                 <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
                   {filteredBeamCats.length === 0 ? (
-                    <div style={{ fontSize: '10px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
                       No categories found in column
                     </div>
                   ) : (
@@ -324,7 +324,7 @@ export const StyleTab = ({
                       placeholder="Search categories..."
                       value={radiusSearch}
                       onChange={(e) => setRadiusSearch(e.target.value)}
-                      style={{ height: '26px', fontSize: '10px', paddingLeft: '22px' }}
+                      style={{ height: '26px', fontSize: '9px', paddingLeft: '22px' }}
                     />
                     <Search
                       size={11}
@@ -334,7 +334,7 @@ export const StyleTab = ({
                 )}
                 <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
                   {filteredRadiusCats.length === 0 ? (
-                    <div style={{ fontSize: '10px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
                       No categories found in column
                     </div>
                   ) : (
@@ -440,7 +440,7 @@ export const StyleTab = ({
                       placeholder="Search categories..."
                       value={colorSearch}
                       onChange={(e) => setColorSearch(e.target.value)}
-                      style={{ height: '26px', fontSize: '10px', paddingLeft: '22px' }}
+                      style={{ height: '26px', fontSize: '9px', paddingLeft: '22px' }}
                     />
                     <Search
                       size={11}
@@ -450,7 +450,7 @@ export const StyleTab = ({
                 )}
                 <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
                   {filteredColorCats.length === 0 ? (
-                    <div style={{ fontSize: '10px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
                       No categories found in column
                     </div>
                   ) : (
@@ -512,7 +512,7 @@ export const StyleTab = ({
                     value={r.opMin}
                     onChange={(e) => updateColorRange(idx, 'opMin', e.target.value)}
                     className="field-control"
-                    style={{ width: '46px', height: '26px', padding: '0 2px', fontSize: '10px' }}
+                    style={{ width: '46px', height: '26px', padding: '0 2px', fontSize: '9px' }}
                   >
                     <option value=">=">&gt;=</option>
                     <option value=">">&gt;</option>
@@ -524,13 +524,13 @@ export const StyleTab = ({
                     value={r.min}
                     onChange={(e) => updateColorRange(idx, 'min', e.target.value)}
                     className="field-control"
-                    style={{ flex: 1, height: '26px', fontSize: '10px', padding: '0 4px' }}
+                    style={{ flex: 1, height: '26px', fontSize: '9px', padding: '0 4px' }}
                   />
                   <select
                     value={r.opMax}
                     onChange={(e) => updateColorRange(idx, 'opMax', e.target.value)}
                     className="field-control"
-                    style={{ width: '46px', height: '26px', padding: '0 2px', fontSize: '10px' }}
+                    style={{ width: '46px', height: '26px', padding: '0 2px', fontSize: '9px' }}
                   >
                     <option value="<=">&lt;=</option>
                     <option value="<">&lt;</option>
@@ -542,7 +542,7 @@ export const StyleTab = ({
                     value={r.max}
                     onChange={(e) => updateColorRange(idx, 'max', e.target.value)}
                     className="field-control"
-                    style={{ flex: 1, height: '26px', fontSize: '10px', padding: '0 4px' }}
+                    style={{ flex: 1, height: '26px', fontSize: '9px', padding: '0 4px' }}
                   />
                   <input
                     type="color"
@@ -673,7 +673,7 @@ export const StyleTab = ({
                       placeholder="Search categories..."
                       value={siteColorSearch}
                       onChange={(e) => setSiteColorSearch(e.target.value)}
-                      style={{ height: '26px', fontSize: '10px', paddingLeft: '22px' }}
+                      style={{ height: '26px', fontSize: '9px', paddingLeft: '22px' }}
                     />
                     <Search
                       size={11}
@@ -683,7 +683,7 @@ export const StyleTab = ({
                 )}
                 <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
                   {filteredSiteColorCats.length === 0 ? (
-                    <div style={{ fontSize: '10px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
+                    <div style={{ fontSize: '9px', color: 'var(--theme-muted, #888)', fontStyle: 'italic', padding: '6px' }}>
                       No categories found in column
                     </div>
                   ) : (
@@ -723,10 +723,11 @@ export const StyleTab = ({
         {/* Global Marker Scale Slider */}
         <div className="range-setting" style={{ marginTop: '4px' }}>
           <div>
-            <span>Marker scale</span>
+            <label htmlFor="style-marker-scale">Marker scale</label>
             <span>{globalIconScale.toFixed(1)}×</span>
           </div>
           <input
+            id="style-marker-scale"
             type="range"
             min="0.5"
             max="2.5"
@@ -739,10 +740,11 @@ export const StyleTab = ({
         {/* Sector Fill Opacity Slider */}
         <div className="range-setting" style={{ marginTop: '14px', marginBottom: '18px' }}>
           <div>
-            <span>Sector fill opacity</span>
+            <label htmlFor="style-sector-opacity">Sector fill opacity</label>
             <span>{opacity}%</span>
           </div>
           <input
+            id="style-sector-opacity"
             type="range"
             min="10"
             max="100"

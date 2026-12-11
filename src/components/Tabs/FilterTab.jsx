@@ -30,7 +30,7 @@ export const FilterTab = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {hasOriginalGIS && <div style={{ fontSize: '11px', color: 'var(--theme-muted, #395652)' }}>
+          {hasOriginalGIS && <div style={{ fontSize: '9px', color: 'var(--theme-muted, #395652)' }}>
             {originalMode ? 'Original GIS geometry and available styles are displayed.' : <button type="button" className="action-button" onClick={onRestoreOriginal}>Restore Original GIS</button>}
           </div>}
           {/* Calculate & Draw Button */}

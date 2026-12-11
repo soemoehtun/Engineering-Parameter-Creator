@@ -63,7 +63,7 @@ export const ColumnsTab = ({
                 <label htmlFor={`mapping-${field.key}`} className="field-label" style={{ margin: 0 }}>
                   {field.label} <b>*</b>
                 </label>
-                <span style={{ fontSize: '9px', color: 'var(--theme-muted, #849692)' }}>{field.desc}</span>
+                <span style={{ fontSize: '8px', color: 'var(--theme-muted, #849692)' }}>{field.desc}</span>
               </div>
               <select
                 id={`mapping-${field.key}`}
