@@ -5,7 +5,6 @@ export const guideContent = {
       { title: 'File Input', heading: '01 · Import and inspect data', intro: 'Upload and preview your data.', topics: [
         ['All Sites file', "Click or drop CSV, TSV, Excel, TXT, KML, KMZ, SHP or TAB files. Include GIS companion files together or in a ZIP."],
         ['Spreadsheet preparation', "One row per cell. Include site, cell, latitude, longitude and azimuth (decimal degrees for coordinates)."],
-        ['Sample dataset', "Practice with 100 sample sites, 3 sectors and 3 bands (900 cells)."],
         ['Preview and CSV export', "Preview, search or sort records. Export CSV downloads matching rows."],
         ['Replace or remove', "Click the filename to replace it. Remove clears the dataset."],
       ] },
@@ -39,7 +38,6 @@ export const guideContent = {
         ['Saved GIS Files', "View, hide, zoom to or download saved measurements as KML."],
       ] },
     ],
-    note: 'Tip: Practice with the sample dataset first.',
   },
   my: {
     title: 'အသုံးပြုနည်း လမ်းညွှန်', subtitle: 'အသုံးပြုနည်းအတိုချုပ်အတွက် အမျိုးအစားရွေးပါ။', close: 'ပိတ်ရန်', navigation: 'လမ်းညွှန် အမျိုးအစားများ',
@@ -47,7 +45,6 @@ export const guideContent = {
       { title: 'File Input', heading: '၀၁ · ဖိုင်ထည့်သွင်းခြင်းနှင့် ဒေတာစစ်ဆေးခြင်း', intro: 'ဖိုင်ထည့်သွင်းပြီး ဒေတာစစ်ဆေးပါ။', topics: [
         ['All Sites file', "CSV၊ TSV၊ Excel၊ TXT၊ KML၊ KMZ၊ SHP သို့မဟုတ် TAB ဖိုင်ကို ဆွဲထည့်ပါ။ GIS တွဲဖက်ဖိုင်များကို အတူရွေးပါ သို့မဟုတ် ZIP သုံးပါ။"],
         ['Spreadsheet ပြင်ဆင်ခြင်း', "Cell တစ်ခုလျှင် တစ်ကြောင်း။ Site၊ Cell၊ Latitude၊ Longitude နှင့် Azimuth ကော်လံများ ထည့်ပါ။"],
-        ['Sample dataset', "စမ်းသပ် Site ၁၀၀၊ Sector ၃၊ Band ၃ (Cell ၉၀၀) ဖြင့် လေ့ကျင့်ပါ။"],
         ['Preview နှင့် CSV ထုတ်ယူခြင်း', "Preview တွင် ဒေတာရှာ၊ စီပြီး Export CSV ဖြင့် ထုတ်ယူပါ။"],
         ['Replace / Remove', "အမည်ကို နှိပ်၍ အစားထိုးပါ။ Remove ဖြင့် ဒေတာဖယ်ရှားပါ။"],
       ] },
@@ -81,6 +78,5 @@ export const guideContent = {
         ['Saved GIS Files', "သိမ်းထားသော တိုင်းတာမှုများကို ပြ/ဖျောက်၊ Zoom ချဲ့ သို့မဟုတ် KML ထုတ်ယူပါ။"],
       ] },
     ],
-    note: 'အကြံပြုချက် — နမူနာဒေတာဖြင့် အရင်စမ်းသပ်ပါ။',
   },
 };

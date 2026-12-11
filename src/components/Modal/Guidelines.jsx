@@ -49,7 +49,7 @@ export const Guidelines = ({ onClose }) => {
           <div className="guidelines-topics">
             {section.topics.map(([title, description], i) => <section className="guidelines-topic" key={i}><h4>{title}</h4><p>{description}</p></section>)}
           </div>
-          <p className="guidelines-note">{copy.note}</p>
+          {copy.note && <p className="guidelines-note">{copy.note}</p>}
         </div>
       </div>
     </dialog>, document.body
