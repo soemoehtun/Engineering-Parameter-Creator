@@ -1,4 +1,4 @@
-/* GIS Join Studio palette; component dimensions stay in theme.css. */
+/* Sector To Site Distance / GIS Join Studio palette; component dimensions stay in theme.css. */
 :root:not([data-theme="dark"]) {
   --heritage-primary: #132629;
   --heritage-secondary: #78908d;
@@ -6,40 +6,58 @@
   --heritage-surface: #fff;
   --heritage-border: #dfe6e3;
   --teal-accent: #0f9382;
-  --teal-light: #e2edea;
+  --teal-light: #e7eeec;
   --window-chrome: #fff;
   --window-border: #dfe6e3;
   --window-ink: #132629;
   --window-accent: #0f9382;
-  --window-hover: #edf6f3;
+  --window-hover: #edf2f7;
   --theme-field: #fff;
   --theme-field-border: #d2dedb;
   --theme-text: #143b3d;
+  --theme-help: #435568;
   --theme-card: #f7f9fb;
   --theme-muted: #78908d;
   --theme-danger: #b0392c;
-  --gis-segment: #e2edea;
+  --gis-segment: #e7eeec;
+  --gis-segment-hover: #f1f5f4;
   --gis-selected: #fff;
+  --toolbar-divider: #e6eceb;
 }
-:root[data-theme="dark"] { --gis-segment: #293c3b; --gis-selected: #3a5250; }
+:root[data-theme="dark"] {
+  --theme-help: #b6b6b6;
+  --gis-segment: #293c3b;
+  --gis-segment-hover: #334a48;
+  --gis-selected: #3a5250;
+  --toolbar-divider: #525252;
+}
 :root .app-shell .app-header { background: var(--heritage-surface); border-color: var(--window-border); }
 :root .app-shell .app-header :is(.brand,.brand-name,.mobile-menu) { color: var(--window-ink); }
 :root .app-shell :is(.sidebar,.sidebar-scroll,.sidebar .sidebar-section,.sidebar .import-panel,.sidebar .tabs) { background: var(--heritage-surface); color: var(--window-ink); border-color: var(--window-border); }
 :root .app-shell .sidebar .tabs button { color: var(--theme-muted); background: transparent; }
 :root .app-shell .sidebar .tabs button.active { color: var(--theme-text); }
 :root .app-shell .sidebar .tabs button::after { background: var(--window-accent); }
-:root .app-shell .sidebar .tabs button:hover:not(.active) { background: var(--window-hover); }
+:root .app-shell .sidebar .tabs button:hover:not(.active),
+:root .app-shell .sidebar .tabs button:active { background: var(--window-hover); color: var(--theme-text); }
+:root .app-shell .sidebar .tabs button:focus-visible { outline: 2px solid var(--window-accent); outline-offset: -2px; }
 :root .app-shell .sidebar .intro-section h1 { color: var(--theme-text); }
-:root .app-shell .sidebar .intro-section p { color: var(--theme-muted); }
+:root .app-shell .sidebar .intro-section p { color: var(--theme-help); }
 :root .app-shell .sidebar .section-kicker { color: var(--window-accent); }
 :root .app-shell .sidebar :is(.field-label,.mapping-label label,.setting-pair label,.import-upload-label,.range-setting > div,.cat-name,.check-row strong) { color: var(--theme-text); }
-:root .app-shell .sidebar :is(.field-help,.setting-pair label span,.import-help,.import-summary,.import-upload-label span:last-child,.check-row small) { color: var(--theme-muted); }
+:root .app-shell .sidebar .field-help { color: var(--theme-help); }
+:root .app-shell .sidebar :is(.setting-pair label span,.import-help,.import-summary,.import-upload-label span:last-child,.check-row small) { color: var(--theme-muted); }
 :root .app-shell .sidebar :is(.field-control,.import-select-wrap select,.setting-number input,.setting-pair select,.cat-row input,.cat-row select) { background: var(--theme-field); color: var(--theme-text); border-color: var(--theme-field-border); box-shadow: none; }
+:root .app-shell .sidebar :is(.field-control,.import-select-wrap select,.setting-number input,.setting-pair select):focus { border-color: var(--window-accent); box-shadow: 0 0 0 3px #0f938214; }
 :root .app-shell .sidebar .analysis-tablist { background: var(--gis-segment); border-color: transparent; }
 :root .app-shell .sidebar .analysis-tab { background: transparent; color: var(--theme-muted); box-shadow: none; }
 :root .app-shell .sidebar .analysis-tab.active { background: var(--gis-selected); color: var(--theme-text); box-shadow: 0 1px 3px #102f3214; }
-:root .app-shell .sidebar .analysis-tab:hover:not(.active) { background: var(--window-hover); }
+:root .app-shell .sidebar .analysis-tab:hover:not(.active) { background: var(--gis-segment-hover); color: var(--theme-text); }
+:root .app-shell .sidebar .analysis-tab:focus-visible { outline: 2px solid var(--window-accent); outline-offset: -2px; }
 :root .app-shell .sidebar :is(.cat-row,.marker-icon-control,.import-dropzone,.import-dropzone.is-empty) { background: var(--theme-card); border-color: var(--theme-field-border); }
+:root .app-shell .sidebar .category-marker-picker { background: var(--theme-field); border-color: var(--theme-field-border); color: var(--theme-text); }
+:root .app-shell .sidebar .category-marker-picker:hover { background: var(--window-hover); border-color: var(--window-accent); }
+:root .app-shell .sidebar .coordinate-panel .cat-reset { background: var(--theme-card); border-color: var(--theme-field-border); color: var(--window-accent); }
+:root .app-shell .sidebar .coordinate-panel .cat-reset:hover { background: var(--window-hover); }
 :root .app-shell .sidebar .import-dropzone > svg { color: var(--window-accent); }
 :root .app-shell .sidebar .import-dropzone strong { color: var(--theme-text); }
 :root .app-shell .sidebar .import-dropzone .import-format-note { color: var(--theme-muted); }
@@ -57,10 +75,25 @@
 :root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-webkit-slider-thumb { background: var(--window-accent); border: 2px solid #fff; box-shadow: 0 0 0 1px #0f938233; }
 :root:not([data-theme="dark"]) .app-shell .sidebar .range-setting input[type="range"]::-moz-range-thumb { background: var(--window-accent); border: 2px solid #fff; box-shadow: 0 0 0 1px #0f938233; }
 :root .app-shell .map-toolbar.map-toolbar-minimal { background: var(--heritage-surface); border-color: var(--window-border); }
+:root .app-shell .map-toolbar-minimal .toolbar-search-group { background: transparent; border-color: transparent; box-shadow: none; }
+:root .app-shell .map-toolbar-minimal .toolbar-search-group .map-search,
+:root .app-shell .map-toolbar-minimal .toolbar-search-group .map-search:focus-within { background: transparent; }
 :root .app-shell .map-toolbar-minimal .map-search input { color: var(--theme-text); }
 :root .app-shell .map-toolbar-minimal .map-search input::placeholder,
-:root .app-shell .map-toolbar-minimal :is(.toolbar-search-icon,.status-filter select) { color: var(--theme-muted); }
-:root .app-shell .map-toolbar-minimal .toolbar-search-group .toolbar-divider { background: var(--window-border); }
+:root .app-shell .map-toolbar-minimal :is(.toolbar-search-icon,.status-filter select,.toolbar-count) { color: var(--theme-muted); }
+:root .app-shell .map-toolbar-minimal .toolbar-count strong { color: var(--theme-text); }
+:root .app-shell .map-toolbar-minimal .toolbar-search-group .toolbar-divider { background: var(--toolbar-divider); }
+:root .app-shell .map-toolbar-minimal .status-filter select:hover,
+:root .app-shell .map-toolbar-minimal .status-filter select:focus-visible { background-color: var(--window-hover); color: var(--theme-text); }
+:root .app-shell .map-toolbar-minimal .search-dropdown { background: var(--heritage-surface); border-color: var(--window-border); }
+:root .app-shell .map-toolbar-minimal .search-dropdown-heading,
+:root .app-shell .map-toolbar-minimal .search-dropdown-footer { background: var(--theme-card); color: var(--theme-text); border-color: var(--window-border); }
+:root .app-shell .map-toolbar-minimal .search-dropdown-item { background: var(--heritage-surface); color: var(--theme-text); border-color: var(--window-border); }
+:root .app-shell .map-toolbar-minimal .search-dropdown-item:hover,
+:root .app-shell .map-toolbar-minimal .search-dropdown-item:focus-visible { background: var(--window-hover); }
+:root .app-shell .map-toolbar-minimal .search-dropdown-title { color: var(--theme-text); }
+:root .app-shell .map-toolbar-minimal .search-dropdown-sub,
+:root .app-shell .map-toolbar-minimal .search-dropdown-coords { color: var(--theme-muted); }
 :root .app-shell :is(.data-preview-heading,.data-preview-pagination) { background: var(--heritage-surface); color: var(--theme-muted); border-color: var(--window-border); }
 :root .app-shell .data-preview-search { background: var(--theme-field); border-color: var(--theme-field-border); }
 :root .app-shell .data-preview-search input { color: var(--theme-text); }
@@ -73,13 +106,15 @@
 :root :is(.earth-icon-titlebar,.guidelines-header,.guidelines-footer) { background: var(--theme-card); color: var(--theme-text); border-color: var(--window-border); }
 :root :is(.earth-icon-primary,.earth-icon-dialog button.earth-icon-primary) { background: var(--window-accent); color: #fff; border-color: var(--window-accent); }
 
-/* Preserve the original action colors in the Export panel. */
-:root .app-shell .sidebar .export-panel .border-top > .section-kicker { color: #2b659d; }
-:root .app-shell .sidebar .export-panel .action-blue { background: linear-gradient(#4487c9, #2b65a0); border-color: #245c94; color: #fff; }
-:root .app-shell .sidebar .export-panel .action-green { background: linear-gradient(#2c9d60, #207a49); border-color: #1e7144; color: #fff; }
-:root .app-shell .sidebar .export-panel .action-red { background: linear-gradient(#db514a, #b93630); border: 0; color: #fff; }
-:root .app-shell .sidebar .export-panel .action-button:hover:not(:disabled) { filter: brightness(.94); }
-:root .app-shell .sidebar .export-panel .action-button:disabled { opacity: .65; cursor: not-allowed; }
+/* Export panel theme matched to Sector To Site Distance. */
+:root .app-shell .sidebar .export-panel .border-top > .section-kicker { color: var(--window-accent); }
+:root .app-shell .sidebar .export-panel .action-blue { background: linear-gradient(180deg, #3a80c3, #2764a0); border-color: #245b91; color: #fff; }
+:root .app-shell .sidebar .export-panel .action-blue:hover:not(:disabled) { background: linear-gradient(180deg, #3274b5, #21578c); filter: none; }
+:root .app-shell .sidebar .export-panel .action-green { background: linear-gradient(180deg, #2b985b, #1d7a46); border-color: #1a6d3e; color: #fff; }
+:root .app-shell .sidebar .export-panel .action-green:hover:not(:disabled) { background: linear-gradient(180deg, #248a51, #186b3c); filter: none; }
+:root .app-shell .sidebar .export-panel .action-red { background: linear-gradient(180deg, #d64b43, #b8322b); border-color: #a82c26; color: #fff; }
+:root .app-shell .sidebar .export-panel .action-red:hover:not(:disabled) { background: linear-gradient(180deg, #c73f37, #a32822); filter: none; }
+:root .app-shell .sidebar .export-panel .action-button:disabled { opacity: .58; cursor: not-allowed; }
 
 /* Compact map details follow the active surface and text palette. */
 :root .app-shell .map-information-panel { background: var(--heritage-surface); color: var(--window-ink); border-color: var(--window-border); }
